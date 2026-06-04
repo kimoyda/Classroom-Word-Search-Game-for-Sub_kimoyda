@@ -1,0 +1,2292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Classroom Word Search Game</title>
+    <style>
+        :root {
+            --primary: #1d4ed8;
+            --secondary: #3b82f6;
+            --dark: #1e3a8a;
+            --light: #ffffff;
+            --accent: #f59e0b;
+            --correct: #10b981;
+            --panel-bg: rgba(15, 23, 42, 0.95);
+            /* Dynamically sizes letter tiles to fit a 20x12 grid cleanly */
+            --cell-size: min(4vw, 5.2vh, 42px); 
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', 'Helvetica Neue', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        /* Mobile Restrictor Screen */
+        #mobile-warning {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+            background: linear-gradient(135deg, #FF4136 0%, #85144b 100%);
+            text-align: center;
+            padding: 20px;
+            z-index: 9999;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+
+        #mobile-warning h1 {
+            font-size: 2.5rem;
+            color: #fff;
+            margin-bottom: 15px;
+        }
+
+        #mobile-warning p {
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        /* Full Screen Horizontal Container with Deep Ocean Gradient */
+        .app-container {
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 50% 0%, #0077b6 0%, #023e8a 40%, #03045e 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Ambient light beams */
+        .app-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -50%;
+            width: 200%;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, transparent 60%);
+            transform: rotate(-15deg);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Show a helper message only on very narrow portrait screens */
+        @media (max-width: 768px) and (orientation: portrait) {
+            .app-container { display: none !important; }
+            #mobile-warning { display: flex !important; }
+        }
+        @media (max-width: 1023px) and (orientation: landscape) {
+            .screen { padding: 6px 10px; }
+            h1 { font-size: 2rem; margin-top: 8px; }
+            button { font-size: 1rem; padding: 8px 16px; margin: 5px; }
+            #game-header { width: 98%; padding: 3px 8px; margin-bottom: 4px; }
+            .team-board { min-width: 120px; padding: 6px 12px; border-radius: 15px; }
+            .team-name { font-size: 1rem; }
+            .team-score { font-size: 1.5rem; }
+            #circular-timer { width: 58px; height: 58px; margin: 0 8px; }
+            #timer-display { font-size: 1.8rem; }
+            #grid-wrapper { padding: 8px; }
+            #word-grid { gap: 2px; }
+            #word-bank-container { margin-top: 8px; }
+            #word-bank { gap: 7px 12px; padding: 8px 10px 12px; max-height: 20vh; line-height: 1.35; }
+            .bank-word { font-size: 1rem; line-height: 1.35; padding: 5px 8px 7px; min-height: 1.8em; }
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100%;
+            width: 100%;
+            padding: 10px 20px;
+            z-index: 10;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: inherit;
+        }
+        #main-menu.screen {
+            justify-content: center;
+            padding: clamp(16px, 3vw, 36px);
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        h1, h2, h3 {
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+            z-index: 1;
+        }
+        h1 { font-size: 3rem; color: #fff; margin-top: 20px;}
+
+        button {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+            border: 2px solid rgba(255,255,255,0.5);
+            padding: 12px 30px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin: 8px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+            transition: transform 0.12s ease, filter 0.2s ease, box-shadow 0.2s ease;
+            touch-action: manipulation;
+        }
+        button:active { transform: scale(0.95); }
+        button:hover { filter: brightness(1.18); box-shadow: 0 8px 20px rgba(0,0,0,0.45), 0 0 14px rgba(96,165,250,0.35); }
+        .btn-green { background: linear-gradient(180deg, #34d399 0%, #059669 100%); }
+        .btn-red { background: linear-gradient(180deg, #f87171 0%, #dc2626 100%); }
+        .btn-gold { background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%); color: #111827; }
+
+        .game-action-panel {
+            position: absolute;
+            left: 18px;
+            bottom: 14px;
+            z-index: 155;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            pointer-events: auto;
+        }
+        .game-action-panel button {
+            margin: 0;
+            padding: 10px 17px;
+            font-size: 0.98rem;
+            border-radius: 22px;
+            border: 2px solid rgba(255,255,255,0.75);
+            box-shadow: 0 8px 18px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.35);
+        }
+        .grid-cell.answer-reveal {
+            background: rgba(250, 204, 21, 0.86) !important;
+            color: #052e16 !important;
+            outline: 3px solid rgba(255,255,255,0.85);
+            box-shadow: 0 0 16px rgba(250, 204, 21, 0.95), inset 0 1px 3px rgba(255,255,255,0.75);
+            transform: scale(1.05);
+        }
+        .bank-word.answer-revealed-word {
+            background: rgba(250, 204, 21, 0.22);
+            color: #92400e;
+            box-shadow: 0 0 10px rgba(250, 204, 21, 0.38);
+        }
+        .answer-toast {
+            position: absolute;
+            left: 50%;
+            top: 42%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.94);
+            border: 3px solid #facc15;
+            border-radius: 24px;
+            padding: 14px 26px;
+            color: #fff;
+            font-size: 2rem;
+            font-weight: 900;
+            text-align: center;
+            text-shadow: 2px 2px 4px #000;
+            box-shadow: 0 0 30px rgba(250, 204, 21, 0.72);
+            animation: feedback-pop 1.15s ease forwards;
+            pointer-events: none;
+            z-index: 95;
+        }
+
+        #audio-toggle {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            padding: 5px;
+            font-size: 1.2rem;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            z-index: 100;
+            background: rgba(0,0,0,0.5);
+            border: none;
+        }
+
+
+
+        .game-right-action-panel {
+            position: absolute;
+            right: 20px;
+            bottom: 10px;
+            z-index: 155;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            pointer-events: auto;
+        }
+        .game-right-action-panel button {
+            margin: 0;
+            padding: 10px 20px;
+            font-size: 1.05rem;
+            border-radius: 22px;
+            border: 2px solid rgba(255,255,255,0.75);
+            box-shadow: 0 8px 18px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.35);
+            white-space: nowrap;
+        }
+        #game-fullscreen-btn {
+            background: linear-gradient(180deg, #38bdf8 0%, #1d4ed8 100%);
+            color: #fff;
+        }
+        #end-early-btn {
+            background: rgba(220,38,38,0.92);
+            color: #fff;
+        }
+
+        /* Teacher Panel */
+        #teacher-panel .panel-content {
+            background: var(--panel-bg);
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 800px;
+            border: 2px solid var(--secondary);
+            overflow-y: auto;
+            max-height: 90vh;
+            z-index: 1;
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            background: #fff;
+            color: #000;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border: 2px solid var(--secondary);
+        }
+        textarea { height: 120px; }
+        
+        .settings-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+            font-size: 1.2rem;
+        }
+        .settings-group input[type="text"] {
+            width: 60%;
+            margin-bottom: 0;
+            text-align: center;
+        }
+        select {
+            font-size: 1.2rem;
+            padding: 8px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+
+        /* Game Header */
+        #game-header {
+            width: 95%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 20px;
+            margin-bottom: 10px;
+            z-index: 1;
+        }
+
+        .team-board {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(0,0,0,0.44));
+            padding: 12px 30px;
+            border-radius: 22px;
+            min-width: 180px;
+            border: 2px solid rgba(255,255,255,0.25);
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 12px 24px rgba(0,0,0,0.28);
+            backdrop-filter: blur(4px);
+        }
+        .team-board.active-turn {
+            background: linear-gradient(180deg, rgba(59, 130, 246, 0.6), rgba(29, 78, 216, 0.8));
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.8);
+            transform: scale(1.05);
+        }
+        .team-name {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 4px;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .team-score {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 2px 2px 4px #000;
+        }
+        .star-score {
+            width: 100%;
+            min-height: 40px;
+            max-width: 260px;
+            margin-top: 8px;
+            padding: 7px 8px;
+            border-radius: 16px;
+            background: linear-gradient(180deg, rgba(2, 6, 23, 0.42), rgba(15, 23, 42, 0.22));
+            border: 1px solid rgba(255,255,255,0.22);
+            text-align: center;
+            font-size: 1.02rem;
+            line-height: 1.08;
+            overflow-wrap: normal;
+            text-shadow: 1px 1px 2px #000;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px rgba(0,0,0,0.18);
+        }
+        .star-line {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1px;
+            white-space: nowrap;
+            letter-spacing: 0;
+            margin: 1px 0;
+        }
+        .star-icon {
+            display: inline-block;
+            filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.85));
+            animation: tiny-star-pop 0.35s ease both;
+        }
+        .star-total-label {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 900;
+            margin-top: 4px;
+            opacity: 0.96;
+            letter-spacing: 0.4px;
+        }
+
+        #circular-timer {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #1e3a8a 0%, #0f172a 100%);
+            border: 4px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            flex-shrink: 0;
+            margin: 0 20px;
+        }
+        #timer-display {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #fff;
+        }
+        .timer-warning {
+            border-color: #ef4444 !important;
+            color: #ef4444 !important;
+        }
+
+        /* --- THE SEARCH BOX GRID (20x12) --- */
+        #game-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex-grow: 1;
+            overflow: hidden;
+            justify-content: flex-start;
+            z-index: 1;
+        }
+
+        #grid-wrapper {
+            background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+            padding: 20px;
+            border-radius: 18px;
+            border: 3px solid rgba(255,255,255,0.75);
+            box-shadow: 0 14px 34px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(29, 78, 216, 0.12);
+            display: inline-block;
+        }
+
+        #word-grid {
+            display: grid;
+            /* Exactly 20 columns wide, 12 rows high */
+            grid-template-columns: repeat(20, var(--cell-size));
+            grid-template-rows: repeat(12, var(--cell-size));
+            gap: 3px; 
+        }
+
+        .grid-cell {
+            background: rgba(255,255,255,0.42);
+            color: #06182f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: calc(var(--cell-size) * 0.75); 
+            border-radius: 50%;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.1s, transform 0.12s ease, box-shadow 0.12s ease;
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.75);
+        }
+        
+        .grid-cell.selected {
+            background: rgba(0, 116, 217, 0.36);
+            transform: scale(1.06);
+            box-shadow: 0 0 10px rgba(96,165,250,0.65), inset 0 1px 2px rgba(255,255,255,0.75);
+        }
+        
+        /* Colorful Highlights */
+        .grid-cell.found-color-0 { background: rgba(236, 72, 153, 0.7); color: #fff; } /* Pink */
+        .grid-cell.found-color-1 { background: rgba(96, 165, 250, 0.7); color: #fff; } /* Blue */
+        .grid-cell.found-color-2 { background: rgba(249, 115, 22, 0.7); color: #fff; } /* Orange */
+        .grid-cell.found-color-3 { background: rgba(52, 211, 153, 0.7); color: #fff; } /* Green */
+        .grid-cell.found-color-4 { background: rgba(250, 204, 21, 0.7); color: #fff; } /* Yellow */
+        .grid-cell.found-color-5 { background: rgba(45, 212, 191, 0.7); color: #fff; } /* Cyan */
+
+        /* Word Bank */
+        #word-bank-container {
+            width: 95%;
+            margin-top: 22px;
+            background: #fff;
+            border-radius: 16px;
+            border: 2px solid rgba(255,255,255,0.6);
+            box-shadow: 0 10px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.7);
+            overflow: hidden;
+            max-width: 1200px;
+        }
+        
+        #word-bank-header {
+            background: linear-gradient(180deg, #2563eb 0%, #1e40af 100%);
+            color: white;
+            text-align: center;
+            padding: 8px;
+            font-size: 1.3rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+
+        #word-bank {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 22px;
+            justify-content: center;
+            align-items: center;
+            padding: 14px 20px 18px;
+            max-height: 22vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            line-height: 1.35;
+        }
+        .bank-word {
+            color: #06182f;
+            font-weight: 900;
+            font-size: clamp(1.15rem, 2.1vw, 1.45rem);
+            line-height: 1.35;
+            padding: 6px 10px 8px;
+            min-height: 1.9em;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            white-space: nowrap;
+            overflow: visible;
+            transition: transform 0.25s ease, color 0.25s ease, background 0.25s ease, text-shadow 0.25s ease;
+        }
+        .bank-word.found-word {
+            color: #16a34a;
+            text-decoration: line-through;
+            text-decoration-thickness: 3px;
+            text-shadow: 0 0 8px rgba(34, 197, 94, 0.45);
+            transform: scale(1.08);
+        }
+
+        #star-feedback-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 80;
+            overflow: hidden;
+        }
+        .star-feedback-message {
+            position: absolute;
+            left: 50%;
+            top: 48%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.92);
+            border: 4px solid #facc15;
+            border-radius: 30px;
+            padding: 18px 36px;
+            color: #fff;
+            font-size: 2.8rem;
+            font-weight: 900;
+            text-shadow: 3px 3px 6px #000;
+            box-shadow: 0 0 40px rgba(250, 204, 21, 0.95), inset 0 0 16px rgba(250, 204, 21, 0.25);
+            animation: feedback-pop 1.25s ease forwards;
+            white-space: nowrap;
+        }
+        .correct-word-green {
+            color: #22c55e;
+            text-shadow: 0 0 12px rgba(34, 197, 94, 0.9), 2px 2px 4px #000;
+        }
+        .flying-star {
+            position: absolute;
+            font-size: 4.2rem;
+            color: #facc15;
+            filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.95)) drop-shadow(0 4px 6px rgba(0,0,0,0.55));
+            animation: fly-star 1.15s cubic-bezier(.16,.9,.18,1) forwards;
+            will-change: transform, opacity;
+        }
+        .score-pulse {
+            animation: score-pulse 0.45s ease;
+        }
+        @keyframes feedback-pop {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.45) rotate(-4deg); }
+            12% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(3deg); }
+            28% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+            78% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+            100% { opacity: 0; transform: translate(-50%, -68%) scale(0.85); }
+        }
+        @keyframes fly-star {
+            0% { opacity: 0; transform: translate(0,0) scale(0.35) rotate(0deg); }
+            15% { opacity: 1; transform: translate(calc(var(--dx) * 0.08), calc(var(--dy) * -0.06)) scale(1.35) rotate(80deg); }
+            70% { opacity: 1; transform: translate(calc(var(--dx) * 0.82), calc(var(--dy) * 0.82)) scale(1.05) rotate(300deg); }
+            100% { opacity: 0.95; transform: translate(var(--dx), var(--dy)) scale(0.65) rotate(430deg); }
+        }
+        @keyframes score-pulse {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.16); }
+            100% { transform: scale(1); }
+        }
+        @keyframes tiny-star-pop {
+            0% { transform: scale(0.35) rotate(-18deg); opacity: 0; }
+            70% { transform: scale(1.18) rotate(8deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .credits {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            text-align: center;
+            font-size: 1rem;
+            font-weight: bold;
+            opacity: 0.7;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 1;
+        }
+
+
+        /* ─── UPDATED CLASS SYSTEM, SELECTION, HOW TO PLAY & RESPONSIVE UI ─── */
+        .main-card {
+            margin: auto;
+            width: min(94vw, 1360px);
+            min-height: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            background: rgba(255, 255, 255, 0.13);
+            border: 2px solid rgba(255,255,255,0.34);
+            border-radius: 30px;
+            padding: clamp(24px, 3.2vw, 46px) clamp(30px, 5vw, 72px);
+            box-shadow: 0 18px 50px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.22);
+            backdrop-filter: blur(4px);
+            text-align: center;
+            overflow: visible;
+        }
+        .main-title {
+            font-size: clamp(2.1rem, 4.8vw, 4.65rem) !important;
+            margin: 0 auto !important;
+            line-height: 1.18;
+            white-space: nowrap;
+            max-width: 100%;
+            color: #ffffff;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.38);
+            display: block;
+            text-align: center;
+            overflow: visible;
+            padding: 0 0.08em 0.08em;
+        }
+        .main-subtitle {
+            margin-top: 12px;
+            font-size: clamp(1rem, 2vw, 1.35rem);
+            font-weight: 900;
+            color: rgba(255,255,255,0.92);
+            text-align: center;
+        }
+        .main-button-row {
+            margin-top: 28px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: nowrap;
+            width: 100%;
+        }
+        .main-button-row button {
+            margin: 0;
+            min-width: 230px;
+            padding: 14px 24px;
+            white-space: nowrap;
+        }
+        .main-credit {
+            position: static !important;
+            width: auto !important;
+            margin-top: 26px;
+            padding: 10px 18px;
+            border-radius: 999px;
+            background: rgba(2,6,23,0.42);
+            border: 1px solid rgba(255,255,255,0.32);
+            opacity: 1 !important;
+            white-space: nowrap;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: clamp(0.82rem, 1.7vw, 1rem) !important;
+        }
+        .teacher-modern-panel, .class-picker-card, .how-panel {
+            width: min(94vw, 1100px) !important;
+            max-width: 1100px !important;
+            background: rgba(15, 23, 42, 0.94) !important;
+            border: 2px solid rgba(147, 197, 253, 0.65) !important;
+            border-radius: 24px !important;
+            box-shadow: 0 20px 55px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.12) !important;
+        }
+        .panel-topbar, .class-dashboard-header, .setup-header-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+        .topbar-actions, .setup-actions, .picker-actions, .how-actions {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .panel-note {
+            color: rgba(255,255,255,0.82);
+            font-size: 1rem;
+            line-height: 1.45;
+            margin: 6px 0 10px;
+            font-weight: 700;
+        }
+        .strong-note { color: #bfdbfe; }
+        .center-note { text-align: center; max-width: 800px; margin-left: auto; margin-right: auto; }
+        .class-manager-card, .class-setup-section, .selected-preview, .how-card, .session-info {
+            background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.06));
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 20px;
+            padding: 18px;
+            margin-top: 16px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 10px 26px rgba(0,0,0,0.18);
+        }
+        .saved-class-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .saved-class-card {
+            background: rgba(255,255,255,0.95);
+            color: #0f172a;
+            border-radius: 18px;
+            padding: 14px;
+            border: 2px solid rgba(59,130,246,0.38);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.18);
+        }
+        .saved-class-card h4 {
+            font-size: 1.12rem;
+            margin-bottom: 6px;
+            color: #1d4ed8;
+        }
+        .saved-class-card p { font-weight: 800; color: #334155; line-height: 1.38; }
+        .saved-class-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+        .saved-class-actions button { font-size: 0.92rem; padding: 8px 12px; margin: 0; }
+        .class-picker-card { text-align:center; margin:auto 0; z-index:2; }
+        .big-select {
+            width: min(100%, 720px);
+            margin: 14px auto;
+            padding: 14px;
+            font-size: 1.2rem;
+            border-radius: 14px;
+            border: 2px solid #93c5fd;
+            font-weight: 900;
+        }
+        .selected-preview {
+            width: min(100%, 820px);
+            margin: 14px auto;
+            text-align: left;
+            color: #fff;
+        }
+        .selected-preview h3 { margin-bottom: 8px; text-align:left; }
+        .how-panel {
+            overflow-y: auto;
+            max-height: 92vh;
+            padding: clamp(18px, 3vw, 30px) !important;
+            z-index: 2;
+        }
+        .how-panel h2 { font-size: clamp(2rem, 4vw, 3.4rem); margin-bottom: 8px; }
+        .how-intro { text-align:center; color:#dbeafe; font-size: 1.12rem; font-weight: 800; max-width: 900px; margin: 0 auto 18px; line-height: 1.5; }
+        .how-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+        .how-card { margin:0; color:#fff; }
+        .how-card h3 { text-align:left; color:#fbbf24; margin-bottom:8px; }
+        .how-card p, .how-card li { font-size: 1rem; line-height: 1.5; color: rgba(255,255,255,0.9); font-weight: 700; }
+        .how-card ul { padding-left: 20px; }
+        .session-info {
+            width: min(95%, 1200px);
+            text-align: center;
+            padding: 8px 14px;
+            margin: 0 0 8px;
+            background: rgba(255,255,255,0.14);
+        }
+        .session-title { font-size: clamp(1rem, 2.2vw, 1.55rem); font-weight: 900; color:#fff; }
+        .session-instructions { font-size: clamp(0.78rem, 1.5vw, 1rem); color:#dbeafe; font-weight:800; margin-top:2px; }
+        .wrong-toast {
+            position:absolute;
+            left:50%; top:45%; transform:translate(-50%,-50%);
+            background:rgba(127,29,29,0.92);
+            border:3px solid #fecaca;
+            color:#fff;
+            padding:12px 24px;
+            border-radius:22px;
+            font-size:1.4rem;
+            font-weight:900;
+            z-index:100;
+            pointer-events:none;
+            animation: feedback-pop 0.9s ease forwards;
+        }
+
+        @media (max-width: 1180px) {
+            .main-title { font-size: clamp(2rem, 4.2vw, 3.7rem) !important; }
+            .main-card { width: min(94vw, 1120px); padding-left: clamp(22px, 4vw, 46px); padding-right: clamp(22px, 4vw, 46px); }
+        }
+        @media (max-width: 780px) {
+            .main-title { white-space: normal; font-size: clamp(1.9rem, 8vw, 3.1rem) !important; line-height: 1.12; }
+        }
+        @media (max-width: 960px) {
+            .main-button-row { flex-wrap: wrap; }
+            .main-button-row button { min-width: 200px; }
+            .how-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 560px) {
+            .main-title { white-space: normal; font-size: clamp(1.8rem, 11vw, 3rem) !important; }
+            .main-credit { white-space: normal; border-radius: 18px; }
+            .main-button-row button, button { width: 100%; min-width: 0; }
+            .settings-group { flex-direction: column; align-items: stretch; }
+            .settings-group input[type="text"] { width: 100%; }
+        }
+
+
+        /* ─── FINAL FIX: FULLY VISIBLE GAMEPLAY WORD BANK + FULL SCREEN BUTTON ─── */
+
+        #game-screen {
+            padding: 0 12px 12px;
+        }
+        #game-container {
+            flex: 1 1 auto;
+            min-height: 0;
+            justify-content: space-between;
+            gap: clamp(6px, 1.1vh, 14px);
+            overflow: visible;
+            padding-bottom: 8px;
+        }
+        #grid-wrapper {
+            flex: 0 1 auto;
+            padding: clamp(8px, 1.3vh, 14px);
+        }
+        #word-grid {
+            gap: clamp(2px, 0.35vw, 3px);
+        }
+        #word-bank-container {
+            flex: 0 0 auto;
+            width: min(98%, 1400px);
+            margin-top: 4px;
+            margin-bottom: 8px;
+            min-height: clamp(124px, 15vh, 185px);
+            max-height: 30vh;
+            border-radius: 22px;
+            overflow: hidden;
+        }
+        #word-bank-header {
+            padding: 10px 12px 12px;
+            line-height: 1.2;
+        }
+        #word-bank {
+            min-height: clamp(76px, 10vh, 130px);
+            max-height: 24vh;
+            padding: 18px 24px 24px;
+            gap: 12px 28px;
+            align-items: flex-start;
+            align-content: flex-start;
+            line-height: 1.45;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        .bank-word {
+            line-height: 1.45 !important;
+            padding: 4px 10px 10px !important;
+            min-height: auto !important;
+            overflow: visible !important;
+            vertical-align: top;
+        }
+
+        @media (min-width: 1200px) {
+            :root { --cell-size: min(3.6vw, 4.35vh, 38px); }
+            #word-bank .bank-word { font-size: clamp(1.35rem, 1.85vw, 2.15rem); }
+        }
+        @media (max-width: 1023px) and (orientation: landscape) {
+            #audio-toggle { top: 8px; right: 10px; width: 38px; height: 38px; }
+            #game-screen { padding: 0 6px 8px; }
+            #game-container { gap: 5px; padding-bottom: 4px; }
+            #word-bank-container { min-height: 92px; max-height: 28vh; margin-bottom: 4px; }
+            #word-bank-header { padding: 6px 8px 7px; font-size: 1rem; }
+            #word-bank { min-height: 54px; max-height: 20vh; padding: 10px 12px 15px; gap: 8px 14px; }
+            .bank-word { font-size: 1.05rem !important; line-height: 1.45 !important; padding: 3px 6px 7px !important; }
+        }
+
+
+        /* ─── COMPACT LESSON TITLE / CLASS TITLE BOX FIX ─── */
+        #game-container .session-info {
+            width: min(96%, 1180px);
+            flex: 0 0 auto;
+            padding: clamp(4px, 0.8vh, 8px) clamp(12px, 2vw, 22px);
+            margin: 0 auto clamp(4px, 0.8vh, 8px);
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.22);
+            background: linear-gradient(180deg, rgba(255,255,255,0.15), rgba(15,23,42,0.15));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+            max-height: clamp(58px, 10vh, 92px);
+            overflow: hidden;
+        }
+        #game-container .session-title {
+            font-size: clamp(1.35rem, 3.1vw, 2.55rem);
+            line-height: 1.05;
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #game-container .session-instructions {
+            font-size: clamp(0.9rem, 1.8vw, 1.45rem);
+            line-height: 1.12;
+            margin-top: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        @media (min-width: 1200px) {
+            #game-container .session-info { max-height: 88px; padding-top: 6px; padding-bottom: 7px; }
+        }
+        @media (max-width: 1023px) and (orientation: landscape) {
+            #game-container .session-info {
+                max-height: 54px;
+                padding: 3px 10px 4px;
+                margin-bottom: 3px;
+                border-radius: 10px;
+            }
+            #game-container .session-title { font-size: clamp(1rem, 3vw, 1.45rem); }
+            #game-container .session-instructions { font-size: clamp(0.72rem, 2vw, 0.95rem); margin-top: 2px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="mobile-warning">
+        <h1>Desktop Site Only</h1>
+        <p>Please rotate your device to landscape mode for the best classroom game experience.</p>
+        <p style="margin-top: 10px; font-size: 0.9rem;">Works on smart boards, laptops, tablets, and phones in landscape mode.</p>
+    </div>
+
+    <div class="app-container">
+        
+        <button id="audio-toggle">🔊</button>
+
+        <div id="main-menu" class="screen active">
+            <div class="main-card">
+                <h1 class="main-title">Classroom Word Search Game</h1>
+                <p class="main-subtitle">Find words, earn stars, and battle as teams!</p>
+                <div class="main-button-row">
+                    <button onclick="showClassPicker()" class="btn-green">PLAY GAME</button>
+                    <button onclick="showScreen('how-to-play')" class="btn-gold">HOW TO PLAY</button>
+                    <button onclick="showTeacherPanel()">TEACHER PANEL</button>
+                </div>
+                <div class="credits main-credit">Designed by Kim Oyda (Fb: Kim Oyda | Tiktok: @kimoyda456)</div>
+            </div>
+        </div>
+
+        <div id="teacher-panel" class="screen">
+            <div class="panel-content teacher-modern-panel">
+                <div class="panel-topbar">
+                    <div>
+                        <h2>Teacher Panel</h2>
+                        <p class="panel-note">Create a class first, prepare the word list and settings, then save the whole class in one click.</p>
+                    </div>
+                    <div class="topbar-actions">
+                        <button onclick="showScreen('main-menu')">Back to Menu</button>
+                        <button onclick="showClassPicker()" class="btn-green">Play Game</button>
+                    </div>
+                </div>
+
+                <div id="class-dashboard" class="class-manager-card">
+                    <div class="class-dashboard-header">
+                        <div>
+                            <h3>Saved Classes</h3>
+                            <p class="panel-note">You can save up to 6 classes only. Each class keeps its own title, instructions, word bank, word list, timer, and difficulty.</p>
+                        </div>
+                        <button onclick="openClassSetup('new')" class="btn-gold">Create Class</button>
+                    </div>
+                    <div id="saved-class-list" class="saved-class-list"></div>
+                    <p id="class-limit-status" class="panel-note strong-note">0/6 classes used.</p>
+                </div>
+
+                <div id="class-setup-section" class="class-setup-section" style="display:none;">
+                    <div class="setup-header-row">
+                        <div>
+                            <h3 id="setup-heading">Create Class</h3>
+                            <p class="panel-note">Fill in the class information, add the word list, choose the timer and difficulty, then click Save Class.</p>
+                        </div>
+                        <button onclick="closeClassSetup()" class="btn-red">Close</button>
+                    </div>
+
+                    <h3 style="font-size: 1.2rem; text-align: left; margin-bottom: 5px;">Class Title</h3>
+                    <input type="text" id="class-title-input" placeholder="Example: Grade 4 Science - Solar System">
+
+                    <h3 style="font-size: 1.2rem; text-align: left; margin-bottom: 5px;">Game Instructions</h3>
+                    <textarea id="class-instructions-input" placeholder="Example: Find the hidden science words. Team 1 and Team 2 take turns. Find words quickly to earn more stars."></textarea>
+
+                    <h3 style="font-size: 1.2rem; text-align: left; margin-bottom: 5px;">Teams Configuration</h3>
+                    <div class="settings-group">
+                        <label>Team 1:</label>
+                        <input type="text" id="t1-input" value="Team 1">
+                    </div>
+                    <div class="settings-group">
+                        <label>Team 2:</label>
+                        <input type="text" id="t2-input" value="Team 2">
+                    </div>
+                    <hr style="margin: 15px 0; border-color: rgba(255,255,255,0.2);">
+
+                    <h3 style="font-size: 1.2rem; text-align: left; margin-bottom: 5px;">Word Bank Title / Instruction</h3>
+                    <input type="text" id="word-bank-title-input" placeholder="Find all the words!" value="Find all the words!">
+
+                    <h3 style="font-size: 1.2rem; text-align: left; margin-bottom: 5px;">Word List</h3>
+                    <textarea id="word-input" placeholder="Type or paste words here. Use one word per line or separate words by commas."></textarea>
+                    <p class="panel-note">Use classroom words only. Shorter words are easier to place in the 20×12 grid. Words with spaces or symbols will be cleaned automatically.</p>
+
+                    <div class="settings-group">
+                        <label>Turn Timer:</label>
+                        <select id="timer-setting">
+                            <option value="20">20 Seconds</option>
+                            <option value="30" selected>30 Seconds</option>
+                            <option value="45">45 Seconds</option>
+                            <option value="60">60 Seconds</option>
+                        </select>
+                    </div>
+
+                    <div class="settings-group">
+                        <label>Difficulty Level:</label>
+                        <select id="difficulty-setting">
+                            <option value="easy">Easy - Horizontal & Vertical</option>
+                            <option value="average" selected>Average - Horizontal, Vertical & Diagonal</option>
+                            <option value="difficult">Difficult - Includes Backward Words</option>
+                        </select>
+                    </div>
+
+                    <div class="setup-actions">
+                        <button onclick="saveClassFromSetup()" class="btn-green">Save Class</button>
+                        <button onclick="clearSetupForm()" class="btn-red">Clear Form</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="class-selection" class="screen">
+            <div class="class-picker-card">
+                <h2>Choose a Saved Class</h2>
+                <p class="panel-note center-note">Select the class you want to play. The game will load that class title, instructions, word bank, word list, timer, and difficulty.</p>
+                <select id="class-play-select" class="big-select"></select>
+                <div id="selected-class-preview" class="selected-preview"></div>
+                <div class="picker-actions">
+                    <button onclick="startSelectedClass()" class="btn-green">Start Selected Class</button>
+                    <button onclick="showTeacherPanel()" class="btn-gold">Teacher Panel</button>
+                    <button onclick="showScreen('main-menu')">Back</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="how-to-play" class="screen">
+            <div class="how-panel">
+                <h2>How to Play</h2>
+                <p class="how-intro">Classroom Word Search Game is a team-based word search activity. Students find hidden words, earn stars, and compete in a fun classroom challenge.</p>
+                <div class="how-grid">
+                    <div class="how-card"><h3>1. Game Objective</h3><p>The objective is to find all hidden words in the puzzle grid. Teams take turns searching for words from the word bank. The team with the highest score or stars at the end wins.</p></div>
+                    <div class="how-card"><h3>2. Prepare Before Class</h3><p>Open the Teacher Panel, click Create Class, type the class title, add game instructions, write the word bank title, paste the word list, choose the turn timer, choose the difficulty, then click Save Class.</p></div>
+                    <div class="how-card"><h3>3. Choose a Saved Class</h3><p>Click Play Game on the main page. A class selection page appears first. Choose the saved class you want to use. The game loads the class title, instructions, word bank, words, timer, and difficulty level.</p></div>
+                    <div class="how-card"><h3>4. Word Bank</h3><p>The word bank shows the words students need to find. When a word is found, it becomes crossed out or highlighted. The teacher can customize the word bank title or instruction for every saved class.</p></div>
+                    <div class="how-card"><h3>5. Turns and Teams</h3><p>There are two teams. Team 1 starts first. After a word is found or the timer runs out, the turn changes to the next team. The active team is highlighted on the scoreboard.</p></div>
+                    <div class="how-card"><h3>6. Timer</h3><p>Each turn has a timer selected by the teacher: 20, 30, 45, or 60 seconds. When only 5 seconds remain, the timer gives a warning. If time runs out, the turn automatically changes.</p></div>
+                    <div class="how-card"><h3>7. Difficulty Levels</h3><ul><li><strong>Easy:</strong> words appear horizontally and vertically.</li><li><strong>Average:</strong> words appear horizontally, vertically, and diagonally.</li><li><strong>Difficult:</strong> words may also appear backward.</li></ul></div>
+                    <div class="how-card"><h3>8. How to Find Words</h3><p>Click, tap, or drag across the letters from the first letter to the last letter. Words may be found in straight lines only. On smartboards and tablets, students can drag directly on the screen.</p></div>
+                    <div class="how-card"><h3>9. Scoring and Stars</h3><p>A correct word gives stars to the active team. If the word is found within 10 seconds, the team earns 5 stars. If it is found after 10 seconds, the team earns 3 stars. The score matches the number of stars earned.</p></div>
+                    <div class="how-card"><h3>10. Winner</h3><p>The game ends when all hidden words are found or when the teacher clicks End Early. The team with the higher score wins. If both teams have the same score, both teams win.</p></div>
+                    <div class="how-card"><h3>11. Show Answers</h3><p>The teacher may click Show Answers to reveal the remaining hidden words. Use this only when students need support or when reviewing the puzzle at the end.</p></div>
+                    <div class="how-card"><h3>12. Classroom Tips</h3><p>Prepare classes before the lesson, keep teams fair, remind students to wait for their turn, use the timer for excitement, and use easier difficulty for younger learners or difficult words.</p></div>
+                </div>
+                <div class="how-actions">
+                    <button onclick="showClassPicker()" class="btn-green">Play Game</button>
+                    <button onclick="showTeacherPanel()" class="btn-gold">Teacher Panel</button>
+                    <button onclick="showScreen('main-menu')">Back to Main Page</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-setup" class="screen">
+            <div style="margin: auto 0; z-index: 2;">
+                <h2>Generating Widescreen Puzzle...</h2>
+            </div>
+        </div>
+
+        <div id="game-screen" class="screen">
+            <div id="game-header">
+                <div id="tb-0" class="team-board">
+                    <span id="name-0" class="team-name">Team 1</span>
+                    <span id="score-0" class="team-score">0</span>
+                    <div id="stars-0" class="star-score" aria-label="Team 1 stars"></div>
+                </div>
+                
+                <div id="circular-timer">
+                    <span id="timer-display">30</span>
+                </div>
+                
+                <div id="tb-1" class="team-board">
+                    <span id="name-1" class="team-name">Team 2</span>
+                    <span id="score-1" class="team-score">0</span>
+                    <div id="stars-1" class="star-score" aria-label="Team 2 stars"></div>
+                </div>
+            </div>
+            
+            <div id="game-container">
+                <div id="session-info" class="session-info" style="display:none;">
+                    <div id="session-title" class="session-title"></div>
+                    <div id="session-instructions" class="session-instructions"></div>
+                </div>
+                <div id="grid-wrapper">
+                    <div id="word-grid"></div>
+                </div>
+                
+                <div id="word-bank-container">
+                    <div id="word-bank-header">WORDS</div>
+                    <div id="word-bank"></div>
+                </div>
+            </div>
+            
+            <div class="game-action-panel">
+                <button id="show-answers-btn" type="button" class="btn-gold">Show Answers</button>
+            </div>
+
+            <div id="star-feedback-layer"></div>
+            <div class="game-right-action-panel">
+                <button id="game-fullscreen-btn" type="button" onclick="toggleGameFullscreen(event)">Full Screen</button>
+                <button id="end-early-btn" type="button">End Early</button>
+            </div>
+        </div>
+
+        <div id="end-screen" class="screen">
+            <div style="margin: auto 0; text-align: center; width: 100%; z-index: 2;">
+                <h1 id="winner-text" style="font-size: 5rem; font-weight: 900;">Game Over!</h1>
+                <div id="final-scores" style="font-size: 2rem; margin-bottom: 30px; line-height: 1.8; background: rgba(0,0,0,0.6); padding: 30px; border-radius: 15px; display: inline-block;"></div>
+                <br>
+                <button onclick="startGame()" class="btn-green">Play Again</button>
+                <button onclick="showScreen('main-menu')">Main Menu</button>
+            </div>
+            <div class="credits">Designed by Kim Oyda (Fb: Kim Oyda | Tiktok: @kimoyda456)</div>
+        </div>
+
+    </div>
+
+    <script>
+        // Changed exactly to 20 columns and 12 rows
+        const GRID_COLS = 20; 
+        const GRID_ROWS = 12; 
+        
+        let words = []; 
+        let grid = [];
+        let foundWords = [];
+        let placedWordPaths = {};
+        let answersShown = false;
+        let wordHighlightColors = {}; 
+        let colorCounter = 0;
+        
+        let teams = [{name: "Team 1", score: 0, stars: 0}, {name: "Team 2", score: 0, stars: 0}];
+        let currentTeamIndex = 0;
+        
+        let timerDuration = 30;
+        let difficultyLevel = 'average';
+        let timeLeft = 0;
+        let timerInterval;
+        let turnStartTime = 0;
+
+        let isDragging = false;
+        let startCell = null;
+        let currentPath = [];
+
+        // Audio System
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+            if (type === 'select') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                gainNode.gain.setValueAtTime(0.05, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'correct') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.2);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            } else if (type === 'star') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(700, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.12);
+                gainNode.gain.setValueAtTime(0.08, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                osc.start(now); osc.stop(now + 0.18);
+            } else if (type === 'turn') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.18);
+                gainNode.gain.setValueAtTime(0.07, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                osc.start(now); osc.stop(now + 0.22);
+            } else if (type === 'timeout') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            }
+        }
+
+        document.getElementById('audio-toggle').addEventListener('click', (e) => {
+            isMuted = !isMuted;
+            e.target.innerText = isMuted ? '🔇' : '🔊';
+            initAudio();
+        });
+
+        function toUpperCaseString(str) {
+            if (!str) return "";
+            return str.toUpperCase();
+        }
+
+        function toSentenceCase(str) {
+            if (!str) return "";
+            const cleaned = str.toLowerCase();
+            return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+        }
+
+        function getWordBankTitle() {
+            const value = (document.getElementById('word-bank-title-input')?.value || '').trim();
+            return value || "Find all the words!";
+        }
+
+        function getDifficultyLevel() {
+            return document.getElementById('difficulty-setting')?.value || 'average';
+        }
+
+        function getAllowedDirections() {
+            difficultyLevel = getDifficultyLevel();
+
+            if (difficultyLevel === 'easy') {
+                // Easy: words are placed only left-to-right horizontally or top-to-bottom vertically.
+                return [[0, 1], [1, 0]];
+            }
+
+            if (difficultyLevel === 'difficult') {
+                // Difficult: includes horizontal, vertical, diagonal, and backward/reversed directions.
+                return [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+            }
+
+            // Average: words are placed horizontally, vertically, and diagonally, without backward placement.
+            return [[0, 1], [1, 0], [1, 1], [-1, 1]];
+        }
+
+        window.onload = () => {
+            loadWords();
+        };
+
+        function showScreen(id) {
+            playSound('select');
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if (id === 'game-setup') setTimeout(startGame, 100);
+        }
+
+        function saveWords() {
+            const input = document.getElementById('word-input').value;
+            const rawWords = input.split(/[\n,]+/).map(w => w.trim().toUpperCase().replace(/[^A-Z]/g, '')).filter(w => w.length > 2);
+            words = [...new Set(rawWords)]; 
+            
+            localStorage.setItem('cwsg_t1', document.getElementById('t1-input').value);
+            localStorage.setItem('cwsg_t2', document.getElementById('t2-input').value);
+            localStorage.setItem('cwsg_words', JSON.stringify(words));
+            localStorage.setItem('cwsg_word_bank_title', getWordBankTitle());
+            localStorage.setItem('cwsg_difficulty', getDifficultyLevel());
+            
+            alert('Settings saved successfully!');
+            playSound('correct');
+        }
+
+        function loadWords() {
+            const saved = localStorage.getItem('cwsg_words');
+            if (saved) {
+                words = JSON.parse(saved);
+                document.getElementById('word-input').value = words.map(w => toUpperCaseString(w)).join(', ');
+            } else {
+                words = ["LYON", "CALI", "TUNIS", "LIME", "MILAN", "KIEV", "NICE"];
+                document.getElementById('word-input').value = words.join(', ');
+            }
+
+            document.getElementById('t1-input').value = localStorage.getItem('cwsg_t1') || "Team 1";
+            document.getElementById('t2-input').value = localStorage.getItem('cwsg_t2') || "Team 2";
+            document.getElementById('word-bank-title-input').value = localStorage.getItem('cwsg_word_bank_title') || "Find all the words!";
+            document.getElementById('difficulty-setting').value = localStorage.getItem('cwsg_difficulty') || "average";
+        }
+
+        function clearWords() {
+            document.getElementById('word-input').value = '';
+            words = [];
+            localStorage.removeItem('cwsg_words');
+        }
+
+        function startGame() {
+            if (words.length === 0) {
+                alert("Please add words in the Teacher Panel!");
+                showScreen('teacher-panel');
+                return;
+            }
+            
+            // Keep only words that can possibly fit in at least one grid direction.
+            let validWords = words.filter(w => w.length <= Math.max(GRID_COLS, GRID_ROWS));
+            if (validWords.length !== words.length) {
+                alert("Some words were too long for this grid and were safely removed from the word bank.");
+                words = validWords;
+            }
+            if (words.length === 0) {
+                alert("No words can fit inside the current grid. Please add shorter words in the Teacher Panel.");
+                showScreen('teacher-panel');
+                return;
+            }
+
+            teams[0].name = document.getElementById('t1-input').value || "Team 1";
+            teams[1].name = document.getElementById('t2-input').value || "Team 2";
+            teams[0].score = 0;
+            teams[1].score = 0;
+            
+            
+            teams[0].stars = 0;
+            teams[1].stars = 0;
+            localStorage.setItem('cwsg_word_bank_title', getWordBankTitle());
+            document.getElementById('name-0').innerText = teams[0].name;
+            document.getElementById('name-1').innerText = teams[1].name;
+            
+            currentTeamIndex = 0;
+            timerDuration = parseInt(document.getElementById('timer-setting').value);
+            difficultyLevel = getDifficultyLevel();
+            localStorage.setItem('cwsg_difficulty', difficultyLevel);
+            foundWords = [];
+            placedWordPaths = {};
+            answersShown = false;
+            wordHighlightColors = {};
+            colorCounter = 0;
+
+            const gridReady = generateGrid();
+            if (!gridReady) {
+                alert("The puzzle could not safely place any word. Please use fewer or shorter words.");
+                showScreen('teacher-panel');
+                return;
+            }
+            renderUI();
+            showScreen('game-screen');
+            startTurn();
+        }
+
+        function generateGrid() {
+            let bestGrid = null;
+            let bestPaths = {};
+            let bestPlacedWords = [];
+            let bestFailedWords = [];
+            const originalWords = [...new Set(words.map(w => toUpperCaseString(w).replace(/[^A-Z]/g, '')).filter(w => w.length > 2))];
+
+            // Try several full puzzle generations so the word bank only shows words that are truly hidden in the grid.
+            for (let round = 0; round < 25; round++) {
+                grid = Array.from({length: GRID_ROWS}, () => Array(GRID_COLS).fill(''));
+                placedWordPaths = {};
+                const placedThisRound = [];
+                const failedThisRound = [];
+                const sortedWords = [...originalWords].sort((a, b) => b.length - a.length);
+                const directions = getAllowedDirections();
+
+                sortedWords.forEach(word => {
+                    let placed = false;
+                    let attempts = 0;
+                    while (!placed && attempts < 600) {
+                        const dir = directions[Math.floor(Math.random() * directions.length)];
+                        const startRow = Math.floor(Math.random() * GRID_ROWS);
+                        const startCol = Math.floor(Math.random() * GRID_COLS);
+
+                        if (canPlaceWord(word, startRow, startCol, dir[0], dir[1])) {
+                            placeWord(word, startRow, startCol, dir[0], dir[1]);
+                            placedThisRound.push(word);
+                            placed = true;
+                        }
+                        attempts++;
+                    }
+                    if (!placed) failedThisRound.push(word);
+                });
+
+                if (placedThisRound.length > bestPlacedWords.length) {
+                    bestGrid = grid.map(row => [...row]);
+                    bestPaths = JSON.parse(JSON.stringify(placedWordPaths));
+                    bestPlacedWords = [...placedThisRound];
+                    bestFailedWords = [...failedThisRound];
+                }
+
+                if (placedThisRound.length === originalWords.length) break;
+            }
+
+            if (!bestGrid || bestPlacedWords.length === 0) return false;
+
+            grid = bestGrid;
+            placedWordPaths = bestPaths;
+            words = bestPlacedWords;
+
+            if (bestFailedWords.length > 0) {
+                alert("These words could not be safely placed and were removed from the word bank: " + bestFailedWords.map(toSentenceCase).join(", "));
+            }
+
+            const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    if (grid[r][c] === '') {
+                        grid[r][c] = letters.charAt(Math.floor(Math.random() * letters.length));
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        function canPlaceWord(word, r, c, dr, dc) {
+            for (let i = 0; i < word.length; i++) {
+                let nr = r + i * dr;
+                let nc = c + i * dc;
+                if (nr < 0 || nr >= GRID_ROWS || nc < 0 || nc >= GRID_COLS) return false;
+                if (grid[nr][nc] !== '' && grid[nr][nc] !== word[i]) return false;
+            }
+            return true;
+        }
+
+        function placeWord(word, r, c, dr, dc) {
+            placedWordPaths[word] = [];
+            for (let i = 0; i < word.length; i++) {
+                const row = r + i * dr;
+                const col = c + i * dc;
+                grid[row][col] = word[i];
+                placedWordPaths[word].push({r: row, c: col});
+            }
+        }
+
+        function renderUI() {
+            const gridContainer = document.getElementById('word-grid');
+            gridContainer.innerHTML = '';
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    let cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.innerText = grid[r][c];
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    gridContainer.appendChild(cell);
+                }
+            }
+
+            const wrapper = document.getElementById('grid-wrapper');
+            wrapper.onmousedown = handleInputStart;
+            wrapper.ontouchstart = handleInputStart;
+            document.onmousemove = handleInputMove;
+            document.ontouchmove = handleInputMove;
+            document.onmouseup = handleInputEnd;
+            document.ontouchend = handleInputEnd;
+
+            updateWordBank();
+            updateScores();
+        }
+
+        function updateWordBank() {
+            const bank = document.getElementById('word-bank');
+            document.getElementById('word-bank-header').innerText = getWordBankTitle();
+            bank.innerHTML = '';
+            words.forEach(word => {
+                let span = document.createElement('span');
+                span.className = 'bank-word' + (foundWords.includes(word) ? ' found-word' : '') + (answersShown && !foundWords.includes(word) ? ' answer-revealed-word' : '');
+                span.innerText = toSentenceCase(word);
+                bank.appendChild(span);
+            });
+        }
+
+        function updateScores() {
+            document.getElementById('score-0').innerText = teams[0].score;
+            document.getElementById('score-1').innerText = teams[1].score;
+            renderStarDisplay(0);
+            renderStarDisplay(1);
+
+            document.getElementById('tb-0').classList.toggle('active-turn', currentTeamIndex === 0);
+            document.getElementById('tb-1').classList.toggle('active-turn', currentTeamIndex === 1);
+        }
+
+        function renderStarDisplay(teamIndex) {
+            const starBox = document.getElementById(`stars-${teamIndex}`);
+            if (!starBox) return;
+            const totalStars = teams[teamIndex].stars || 0;
+            if (totalStars === 0) {
+                starBox.innerHTML = `<span class="star-line"><span class="star-icon">⭐</span> 0</span><span class="star-total-label">0 stars earned</span>`;
+                return;
+            }
+
+            let html = '';
+            const visibleStars = Math.min(totalStars, 50);
+            for (let i = 0; i < visibleStars; i += 10) {
+                const rowCount = Math.min(10, visibleStars - i);
+                html += `<span class="star-line">${'<span class="star-icon">⭐</span>'.repeat(rowCount)}</span>`;
+            }
+
+            if (totalStars > 50) {
+                html += `<span class="star-total-label">+${totalStars - 50} more · ${totalStars} stars earned</span>`;
+            } else {
+                html += `<span class="star-total-label">${totalStars} star${totalStars === 1 ? '' : 's'} earned</span>`;
+            }
+            starBox.innerHTML = html;
+        }
+
+        // Input Handling
+        function getCellFromEvent(e) {
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+            const el = document.elementFromPoint(clientX, clientY);
+            if (el && el.classList.contains('grid-cell')) {
+                return { r: parseInt(el.dataset.r), c: parseInt(el.dataset.c), el: el };
+            }
+            return null;
+        }
+
+        function handleInputStart(e) {
+            const cellInfo = getCellFromEvent(e);
+            if (!cellInfo) return;
+            initAudio();
+            isDragging = true;
+            startCell = cellInfo;
+            clearSelection();
+            selectCell(cellInfo.el);
+            playSound('select');
+        }
+
+        function handleInputMove(e) {
+            if (!isDragging) return;
+            const currentCell = getCellFromEvent(e);
+            if (!currentCell) return;
+            clearSelection();
+            calculatePath(startCell.r, startCell.c, currentCell.r, currentCell.c);
+        }
+
+        function handleInputEnd(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            checkSelection();
+            startCell = null;
+        }
+
+        function calculatePath(r1, c1, r2, c2) {
+            currentPath = [];
+            let dr = Math.sign(r2 - r1);
+            let dc = Math.sign(c2 - c1);
+            let distR = Math.abs(r2 - r1);
+            let distC = Math.abs(c2 - c1);
+            
+            if (distR === 0 || distC === 0 || distR === distC) {
+                let steps = Math.max(distR, distC);
+                for (let i = 0; i <= steps; i++) {
+                    let tr = r1 + dr * i;
+                    let tc = c1 + dc * i;
+                    currentPath.push({r: tr, c: tc});
+                    let el = document.querySelector(`.grid-cell[data-r='${tr}'][data-c='${tc}']`);
+                    if(el && !el.className.includes('found-color')) {
+                        selectCell(el);
+                    }
+                }
+            }
+        }
+
+        function selectCell(el) {
+            el.classList.add('selected');
+        }
+
+        function clearSelection() {
+            document.querySelectorAll('.grid-cell.selected').forEach(el => el.classList.remove('selected'));
+        }
+
+        function checkSelection() {
+            if (currentPath.length < 2) {
+                clearSelection();
+                return;
+            }
+
+            let wordStr1 = "";
+            currentPath.forEach(pos => wordStr1 += grid[pos.r][pos.c]);
+            let wordStr2 = wordStr1.split('').reverse().join('');
+
+            let matchedWord = null;
+            if (words.includes(wordStr1) && !foundWords.includes(wordStr1)) matchedWord = wordStr1;
+            else if (words.includes(wordStr2) && !foundWords.includes(wordStr2)) matchedWord = wordStr2;
+
+            if (matchedWord) handleCorrectWord(matchedWord, currentPath);
+            else clearSelection();
+        }
+
+        function handleCorrectWord(word, path) {
+            foundWords.push(word);
+            playSound('correct');
+            
+            let colorIndex = colorCounter % 6;
+            colorCounter++;
+            wordHighlightColors[word] = colorIndex;
+            
+            let timeTaken = (Date.now() - turnStartTime) / 1000;
+            let starsEarned = timeTaken <= 10 ? 5 : 3;
+            let points = starsEarned;
+            const scoringTeamIndex = currentTeamIndex;
+            teams[scoringTeamIndex].score += points;
+            teams[scoringTeamIndex].stars += starsEarned;
+
+            path.forEach(pos => {
+                let el = document.querySelector(`.grid-cell[data-r='${pos.r}'][data-c='${pos.c}']`);
+                el.classList.remove('selected', 'answer-reveal');
+                el.classList.add(`found-color-${colorIndex}`);
+            });
+
+            updateWordBank();
+            updateScores();
+            showStarReward(starsEarned, scoringTeamIndex, word);
+
+            if (foundWords.length === words.length) {
+                setTimeout(endGame, 1100);
+            } else {
+                setTimeout(nextTurn, 900);
+            }
+        }
+
+        function showStarReward(starsEarned, teamIndex, correctWord) {
+            const layer = document.getElementById('star-feedback-layer');
+            const target = document.getElementById(`stars-${teamIndex}`);
+            const targetRect = target.getBoundingClientRect();
+            const layerRect = layer.getBoundingClientRect();
+
+            const msg = document.createElement('div');
+            msg.className = 'star-feedback-message';
+            msg.innerHTML = `Correct! <span class="correct-word-green">${toSentenceCase(correctWord)}</span> +${starsEarned} ${starsEarned === 1 ? 'Star' : 'Stars'}`;
+            layer.appendChild(msg);
+            setTimeout(() => msg.remove(), 1300);
+
+            for (let i = 0; i < starsEarned; i++) {
+                setTimeout(() => {
+                    const star = document.createElement('div');
+                    star.className = 'flying-star';
+                    star.innerText = '⭐';
+                    const startX = (layerRect.width / 2) - 35 + (i - 1) * 42;
+                    const startY = (layerRect.height / 2) + 25;
+                    const endX = targetRect.left + targetRect.width / 2 - layerRect.left;
+                    const endY = targetRect.top + targetRect.height / 2 - layerRect.top;
+                    star.style.left = `${startX}px`;
+                    star.style.top = `${startY}px`;
+                    star.style.setProperty('--dx', `${endX - startX}px`);
+                    star.style.setProperty('--dy', `${endY - startY}px`);
+                    layer.appendChild(star);
+                    playSound('star');
+                    setTimeout(() => star.remove(), 1250);
+                }, i * 150);
+            }
+
+            target.classList.remove('score-pulse');
+            void target.offsetWidth;
+            target.classList.add('score-pulse');
+
+            const scoreNumber = document.getElementById(`score-${teamIndex}`);
+            scoreNumber.classList.remove('score-pulse');
+            void scoreNumber.offsetWidth;
+            scoreNumber.classList.add('score-pulse');
+        }
+
+        function startTurn() {
+            turnStartTime = Date.now();
+            timeLeft = timerDuration;
+            updateScores();
+            updateTimerDisplay();
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                const timerEl = document.getElementById('timer-display');
+                if (timeLeft <= 5 && timeLeft > 0) {
+                    timerEl.classList.add('timer-warning');
+                    document.getElementById('circular-timer').classList.add('timer-warning');
+                    playSound('select');
+                } else {
+                    timerEl.classList.remove('timer-warning');
+                    document.getElementById('circular-timer').classList.remove('timer-warning');
+                }
+
+                if (timeLeft <= 0) {
+                    playSound('timeout');
+                    nextTurn();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer-display').innerText = timeLeft;
+        }
+
+        function nextTurn() {
+            playSound('turn');
+            currentTeamIndex = (currentTeamIndex + 1) % 2;
+            startTurn();
+        }
+
+
+        function showAnswers(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            initAudio();
+            answersShown = true;
+            document.querySelectorAll('.grid-cell.answer-reveal').forEach(el => el.classList.remove('answer-reveal'));
+
+            words.forEach(word => {
+                if (foundWords.includes(word)) return;
+                const path = placedWordPaths[word] || [];
+                path.forEach(pos => {
+                    const el = document.querySelector(`.grid-cell[data-r='${pos.r}'][data-c='${pos.c}']`);
+                    if (el && !el.className.includes('found-color')) {
+                        el.classList.add('answer-reveal');
+                    }
+                });
+            });
+
+            updateWordBank();
+            showAnswerToast("Answers Revealed!");
+            playSound('correct');
+        }
+
+        function showAnswerToast(message) {
+            const layer = document.getElementById('star-feedback-layer');
+            if (!layer) return;
+            const toast = document.createElement('div');
+            toast.className = 'answer-toast';
+            toast.innerText = message;
+            layer.appendChild(toast);
+            setTimeout(() => toast.remove(), 1200);
+        }
+
+        function endGameEarly(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            clearInterval(timerInterval);
+            isDragging = false;
+            clearSelection();
+
+            const shouldEnd = confirm("Are you sure you want to end the game early?");
+            if (shouldEnd) {
+                endGame();
+            } else {
+                startTurn();
+            }
+        }
+
+
+
+        function toggleGameFullscreen(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            initAudio();
+            const root = document.documentElement;
+            const btn = document.getElementById('game-fullscreen-btn');
+            if (!document.fullscreenElement) {
+                const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+                if (request) {
+                    request.call(root).then?.(() => {
+                        if (btn) btn.textContent = 'Exit Full Screen';
+                    });
+                } else {
+                    showAnswerToast('Full screen is not supported on this device.');
+                }
+            } else {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+                if (exit) {
+                    exit.call(document).then?.(() => {
+                        if (btn) btn.textContent = 'Full Screen';
+                    });
+                }
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            const btn = document.getElementById('game-fullscreen-btn');
+            if (btn) btn.textContent = document.fullscreenElement ? 'Exit Full Screen' : 'Full Screen';
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const endEarlyBtn = document.getElementById('end-early-btn');
+            if (endEarlyBtn) {
+                endEarlyBtn.addEventListener('click', endGameEarly);
+                endEarlyBtn.addEventListener('touchend', endGameEarly);
+            }
+
+            const showAnswersBtn = document.getElementById('show-answers-btn');
+            if (showAnswersBtn) {
+                showAnswersBtn.addEventListener('click', showAnswers);
+                showAnswersBtn.addEventListener('touchend', showAnswers);
+            }
+        });
+
+        function formatStarsTenPerLine(totalStars) {
+            if (!totalStars) return '<span class="star-line"><span class="star-icon">⭐</span> 0</span><span class="star-total-label">0 stars earned</span>';
+            let html = '';
+            const visibleStars = Math.min(totalStars, 50);
+            for (let i = 0; i < visibleStars; i += 10) {
+                html += `<span class="star-line">${'<span class="star-icon">⭐</span>'.repeat(Math.min(10, visibleStars - i))}</span>`;
+            }
+            html += `<span class="star-total-label">${totalStars > 50 ? '+ ' + (totalStars - 50) + ' more · ' : ''}${totalStars} star${totalStars === 1 ? '' : 's'} earned</span>`;
+            return html;
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            showScreen('end-screen');
+            
+            const winText = document.getElementById('winner-text');
+            const highestScore = Math.max(...teams.map(team => team.score));
+            const scoreLeaders = teams.filter(team => team.score === highestScore);
+            if (scoreLeaders.length === 1) {
+                winText.innerText = `${scoreLeaders[0].name} Wins!`;
+                winText.style.color = "var(--correct)";
+            } else {
+                winText.innerText = `${scoreLeaders.map(team => team.name).join(" & ")} Win!`;
+                winText.style.color = "var(--accent)";
+            }
+
+            document.getElementById('final-scores').innerHTML = `
+                ${teams[0].name}: <strong>${teams[0].score}</strong> pts<br>${formatStarsTenPerLine(teams[0].stars)}<br><br>
+                ${teams[1].name}: <strong>${teams[1].score}</strong> pts<br>${formatStarsTenPerLine(teams[1].stars)}
+            `;
+        }
+
+        /* ─── UPDATED SAVED CLASS SYSTEM FOR WORD SEARCH ─── */
+        const WORD_SEARCH_CLASS_KEY = 'kim_word_search_saved_classes_v3';
+        const MAX_SAVED_CLASSES = 6;
+        const DEFAULT_WORDS = ["LYON", "CALI", "TUNIS", "LIME", "MILAN", "KIEV", "NICE"];
+        let savedWordClasses = [];
+        let activeClassId = null;
+        let editingClassId = null;
+        let currentClassSession = null;
+
+        function safeText(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
+        function cleanWordListFromText(input) {
+            return [...new Set(String(input || '')
+                .split(/[\n,]+/)
+                .map(w => w.trim().toUpperCase().replace(/[^A-Z]/g, ''))
+                .filter(w => w.length > 2))];
+        }
+
+        function makeClassId() {
+            return 'wsg_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+        }
+
+        function normalizeSavedClass(item) {
+            const cleanedWords = Array.isArray(item.words) ? item.words.map(w => String(w).toUpperCase().replace(/[^A-Z]/g, '')).filter(w => w.length > 2) : [];
+            return {
+                id: item.id || makeClassId(),
+                title: String(item.title || 'Untitled Class').trim() || 'Untitled Class',
+                instructions: String(item.instructions || 'Find the hidden words. Take turns and earn stars for your team.').trim(),
+                wordBankTitle: String(item.wordBankTitle || 'Find all the words!').trim() || 'Find all the words!',
+                words: [...new Set(cleanedWords)],
+                timer: String(item.timer || '30'),
+                difficulty: ['easy','average','difficult'].includes(item.difficulty) ? item.difficulty : 'average',
+                team1: String(item.team1 || 'Team 1').trim() || 'Team 1',
+                team2: String(item.team2 || 'Team 2').trim() || 'Team 2'
+            };
+        }
+
+        function loadClassStorage() {
+            try {
+                const raw = localStorage.getItem(WORD_SEARCH_CLASS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    savedWordClasses = Array.isArray(parsed.classes) ? parsed.classes.slice(0, MAX_SAVED_CLASSES).map(normalizeSavedClass) : [];
+                    activeClassId = parsed.activeClassId && savedWordClasses.some(c => c.id === parsed.activeClassId) ? parsed.activeClassId : (savedWordClasses[0]?.id || null);
+                    return;
+                }
+                // Gentle migration from the old one-list storage, without deleting any previous data.
+                const oldWords = localStorage.getItem('cwsg_words');
+                if (oldWords) {
+                    const migratedWords = JSON.parse(oldWords);
+                    savedWordClasses = [normalizeSavedClass({
+                        title: 'Saved Word Search Class',
+                        instructions: 'Find the hidden words. Team 1 and Team 2 take turns. Find words quickly to earn more stars.',
+                        wordBankTitle: localStorage.getItem('cwsg_word_bank_title') || 'Find all the words!',
+                        words: Array.isArray(migratedWords) ? migratedWords : [],
+                        timer: localStorage.getItem('cwsg_timer') || '30',
+                        difficulty: localStorage.getItem('cwsg_difficulty') || 'average',
+                        team1: localStorage.getItem('cwsg_t1') || 'Team 1',
+                        team2: localStorage.getItem('cwsg_t2') || 'Team 2'
+                    })];
+                    activeClassId = savedWordClasses[0].id;
+                    persistClassStorage();
+                }
+            } catch (err) {
+                console.warn('Class storage could not be loaded:', err);
+                savedWordClasses = [];
+                activeClassId = null;
+            }
+        }
+
+        function persistClassStorage() {
+            try {
+                localStorage.setItem(WORD_SEARCH_CLASS_KEY, JSON.stringify({ classes: savedWordClasses, activeClassId }));
+                return true;
+            } catch (err) {
+                alert('Saving failed. Browser storage may be full. Please delete unused classes or reduce the word list.');
+                return false;
+            }
+        }
+
+        function getActiveClassData() {
+            return savedWordClasses.find(c => c.id === activeClassId) || null;
+        }
+
+        function renderSavedClassList() {
+            const list = document.getElementById('saved-class-list');
+            const status = document.getElementById('class-limit-status');
+            if (!list) return;
+            if (status) status.textContent = `${savedWordClasses.length}/${MAX_SAVED_CLASSES} classes used.`;
+            if (savedWordClasses.length === 0) {
+                list.innerHTML = '<div class="saved-class-card"><h4>No saved class yet</h4><p>Click Create Class to prepare your first word search game.</p></div>';
+                return;
+            }
+            list.innerHTML = savedWordClasses.map(c => `
+                <div class="saved-class-card">
+                    <h4>${safeText(c.title)}</h4>
+                    <p><strong>${c.words.length}</strong> word(s) · ${safeText(c.timer)} seconds · ${safeText(c.difficulty)}</p>
+                    <p>${safeText(c.instructions).slice(0, 120)}${c.instructions.length > 120 ? '...' : ''}</p>
+                    <div class="saved-class-actions">
+                        <button class="btn-green" onclick="loadClassForPlay('${c.id}')">Play</button>
+                        <button class="btn-gold" onclick="openClassSetup('edit','${c.id}')">Edit</button>
+                        <button class="btn-red" onclick="deleteSavedClass('${c.id}')">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showTeacherPanel() {
+            showScreen('teacher-panel');
+            renderSavedClassList();
+        }
+
+        function openClassSetup(mode, id) {
+            initAudio();
+            playSound('select');
+            if (mode === 'new' && savedWordClasses.length >= MAX_SAVED_CLASSES) {
+                alert('You can save up to 6 classes only.');
+                return;
+            }
+            editingClassId = mode === 'edit' ? id : null;
+            const section = document.getElementById('class-setup-section');
+            const heading = document.getElementById('setup-heading');
+            if (section) section.style.display = 'block';
+            if (heading) heading.textContent = mode === 'edit' ? 'Edit Saved Class' : 'Create Class';
+
+            const existing = mode === 'edit' ? savedWordClasses.find(c => c.id === id) : null;
+            const data = existing || normalizeSavedClass({ title: '', instructions: '', wordBankTitle: 'Find all the words!', words: [], timer: '30', difficulty: 'average', team1: 'Team 1', team2: 'Team 2' });
+            document.getElementById('class-title-input').value = existing ? data.title : '';
+            document.getElementById('class-instructions-input').value = existing ? data.instructions : '';
+            document.getElementById('word-bank-title-input').value = data.wordBankTitle;
+            document.getElementById('word-input').value = data.words.join('\n');
+            document.getElementById('timer-setting').value = data.timer;
+            document.getElementById('difficulty-setting').value = data.difficulty;
+            document.getElementById('t1-input').value = data.team1;
+            document.getElementById('t2-input').value = data.team2;
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function closeClassSetup() {
+            const section = document.getElementById('class-setup-section');
+            if (section) section.style.display = 'none';
+            editingClassId = null;
+            renderSavedClassList();
+        }
+
+        function clearSetupForm() {
+            if (!confirm('Clear the current class setup form?')) return;
+            document.getElementById('class-title-input').value = '';
+            document.getElementById('class-instructions-input').value = '';
+            document.getElementById('word-bank-title-input').value = 'Find all the words!';
+            document.getElementById('word-input').value = '';
+            document.getElementById('timer-setting').value = '30';
+            document.getElementById('difficulty-setting').value = 'average';
+            document.getElementById('t1-input').value = 'Team 1';
+            document.getElementById('t2-input').value = 'Team 2';
+        }
+
+        function saveClassFromSetup() {
+            initAudio();
+            const title = document.getElementById('class-title-input').value.trim();
+            const instructions = document.getElementById('class-instructions-input').value.trim();
+            const wordBankTitle = document.getElementById('word-bank-title-input').value.trim() || 'Find all the words!';
+            const newWords = cleanWordListFromText(document.getElementById('word-input').value);
+            const timer = document.getElementById('timer-setting').value || '30';
+            const difficulty = document.getElementById('difficulty-setting').value || 'average';
+            const team1 = document.getElementById('t1-input').value.trim() || 'Team 1';
+            const team2 = document.getElementById('t2-input').value.trim() || 'Team 2';
+
+            if (!title) { alert('Please enter a class title.'); return; }
+            if (newWords.length === 0) { alert('Please add at least one word in the word list.'); return; }
+            if (!editingClassId && savedWordClasses.length >= MAX_SAVED_CLASSES) { alert('You can save up to 6 classes only.'); return; }
+            const duplicate = savedWordClasses.find(c => c.title.toLowerCase() === title.toLowerCase() && c.id !== editingClassId);
+            if (duplicate) { alert('A class with this title already exists. Please use a different class title.'); return; }
+
+            const classData = normalizeSavedClass({
+                id: editingClassId || makeClassId(),
+                title,
+                instructions: instructions || 'Find the hidden words. Take turns and earn stars for your team.',
+                wordBankTitle,
+                words: newWords,
+                timer,
+                difficulty,
+                team1,
+                team2
+            });
+            if (editingClassId) {
+                savedWordClasses = savedWordClasses.map(c => c.id === editingClassId ? classData : c);
+            } else {
+                savedWordClasses.push(classData);
+            }
+            activeClassId = classData.id;
+            if (persistClassStorage()) {
+                playSound('correct');
+                alert('Class saved successfully!');
+                closeClassSetup();
+                renderSavedClassList();
+            }
+        }
+
+        function deleteSavedClass(id) {
+            const c = savedWordClasses.find(item => item.id === id);
+            if (!c) return;
+            if (!confirm(`Delete "${c.title}" and its saved word list?`)) return;
+            savedWordClasses = savedWordClasses.filter(item => item.id !== id);
+            if (activeClassId === id) activeClassId = savedWordClasses[0]?.id || null;
+            persistClassStorage();
+            renderSavedClassList();
+        }
+
+        function renderClassPicker() {
+            const select = document.getElementById('class-play-select');
+            const preview = document.getElementById('selected-class-preview');
+            if (!select || !preview) return;
+            select.innerHTML = savedWordClasses.map(c => `<option value="${c.id}">${safeText(c.title)} (${c.words.length} words)</option>`).join('');
+            select.value = activeClassId || savedWordClasses[0]?.id || '';
+            const updatePreview = () => {
+                const c = savedWordClasses.find(item => item.id === select.value);
+                if (!c) { preview.innerHTML = '<p>No class selected.</p>'; return; }
+                preview.innerHTML = `<h3>${safeText(c.title)}</h3>
+                    <p><strong>Instructions:</strong> ${safeText(c.instructions)}</p>
+                    <p><strong>Word Bank:</strong> ${safeText(c.wordBankTitle)}</p>
+                    <p><strong>Words:</strong> ${c.words.map(toSentenceCase).join(', ')}</p>
+                    <p><strong>Timer:</strong> ${safeText(c.timer)} seconds · <strong>Difficulty:</strong> ${safeText(c.difficulty)}</p>`;
+            };
+            select.onchange = updatePreview;
+            updatePreview();
+        }
+
+        function showClassPicker() {
+            initAudio();
+            playSound('select');
+            loadClassStorage();
+            if (savedWordClasses.length === 0) {
+                alert('No saved class found. Please create a class first in the Teacher Panel.');
+                showTeacherPanel();
+                return;
+            }
+            renderClassPicker();
+            showScreen('class-selection');
+        }
+
+        function loadClassForPlay(id) {
+            activeClassId = id;
+            persistClassStorage();
+            renderClassPicker();
+            showScreen('class-selection');
+        }
+
+        function applyClassDataToGame(c) {
+            currentClassSession = c;
+            words = [...c.words];
+            document.getElementById('word-input').value = c.words.join('\n');
+            document.getElementById('word-bank-title-input').value = c.wordBankTitle;
+            document.getElementById('timer-setting').value = c.timer;
+            document.getElementById('difficulty-setting').value = c.difficulty;
+            document.getElementById('t1-input').value = c.team1;
+            document.getElementById('t2-input').value = c.team2;
+            const info = document.getElementById('session-info');
+            const title = document.getElementById('session-title');
+            const ins = document.getElementById('session-instructions');
+            if (title) title.textContent = c.title;
+            if (ins) ins.textContent = c.instructions;
+            if (info) info.style.display = 'block';
+        }
+
+        function startSelectedClass() {
+            const id = document.getElementById('class-play-select')?.value || activeClassId;
+            const c = savedWordClasses.find(item => item.id === id);
+            if (!c) {
+                alert('No saved class found. Please create a class first in the Teacher Panel.');
+                showTeacherPanel();
+                return;
+            }
+            activeClassId = c.id;
+            persistClassStorage();
+            applyClassDataToGame(c);
+            playSound('start');
+            startGame();
+        }
+
+        // Override old one-list storage helpers so the saved-class system is the source of truth.
+        window.loadWords = function() {
+            loadClassStorage();
+            const c = getActiveClassData();
+            if (c) {
+                applyClassDataToGame(c);
+            } else {
+                words = [...DEFAULT_WORDS];
+                const wi = document.getElementById('word-input');
+                if (wi) wi.value = DEFAULT_WORDS.join('\n');
+            }
+            renderSavedClassList();
+        };
+
+        window.saveWords = function() {
+            saveClassFromSetup();
+        };
+
+        window.clearWords = function() {
+            const wi = document.getElementById('word-input');
+            if (wi) wi.value = '';
+            words = [];
+            playSound('select');
+        };
+
+        const legacyStartGameFunction = window.startGame;
+        window.startGame = function() {
+            if (currentClassSession) applyClassDataToGame(currentClassSession);
+            if (!currentClassSession && savedWordClasses.length > 0) {
+                const c = getActiveClassData() || savedWordClasses[0];
+                applyClassDataToGame(c);
+            }
+            if (!words || words.length === 0) {
+                alert('No saved class found. Please create a class first in the Teacher Panel.');
+                showTeacherPanel();
+                return;
+            }
+            playSound('start');
+            legacyStartGameFunction();
+        };
+
+        const legacyGetWordBankTitle = window.getWordBankTitle;
+        window.getWordBankTitle = function() {
+            if (currentClassSession && currentClassSession.wordBankTitle) return currentClassSession.wordBankTitle;
+            return legacyGetWordBankTitle ? legacyGetWordBankTitle() : 'Find all the words!';
+        };
+
+        const legacyGetDifficultyLevel = window.getDifficultyLevel;
+        window.getDifficultyLevel = function() {
+            if (currentClassSession && currentClassSession.difficulty) return currentClassSession.difficulty;
+            return legacyGetDifficultyLevel ? legacyGetDifficultyLevel() : 'average';
+        };
+
+        const legacyPlaySound = window.playSound;
+        window.playSound = function(type) {
+            if (['select','correct','star','turn','timeout'].includes(type)) return legacyPlaySound(type);
+            if (isMuted) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            if (type === 'start') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(420, now);
+                osc.frequency.exponentialRampToValueAtTime(920, now + 0.25);
+                gainNode.gain.setValueAtTime(0.09, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            } else if (type === 'winner' || type === 'gameover') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.45);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
+                osc.start(now); osc.stop(now + 0.55);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.exponentialRampToValueAtTime(120, now + 0.22);
+                gainNode.gain.setValueAtTime(0.08, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+            } else {
+                legacyPlaySound('select');
+            }
+        };
+
+        const legacyCheckSelection = window.checkSelection;
+        window.checkSelection = function() {
+            const beforeFound = foundWords.length;
+            legacyCheckSelection();
+            if (currentPath.length >= 2 && foundWords.length === beforeFound) {
+                playSound('wrong');
+                const layer = document.getElementById('star-feedback-layer');
+                if (layer) {
+                    const toast = document.createElement('div');
+                    toast.className = 'wrong-toast';
+                    toast.textContent = 'Try again!';
+                    layer.appendChild(toast);
+                    setTimeout(() => toast.remove(), 900);
+                }
+            }
+        };
+
+        const legacyEndGame = window.endGame;
+        window.endGame = function() {
+            playSound('winner');
+            legacyEndGame();
+        };
+
+        document.addEventListener('click', (event) => {
+            if (event.target.closest('button')) playSound('select');
+        }, true);
+
+
+
+        function toggleGameFullscreen(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            initAudio();
+            const root = document.documentElement;
+            const btn = document.getElementById('game-fullscreen-btn');
+            if (!document.fullscreenElement) {
+                const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+                if (request) {
+                    request.call(root).then?.(() => {
+                        if (btn) btn.textContent = 'Exit Full Screen';
+                    });
+                } else {
+                    showAnswerToast('Full screen is not supported on this device.');
+                }
+            } else {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+                if (exit) {
+                    exit.call(document).then?.(() => {
+                        if (btn) btn.textContent = 'Full Screen';
+                    });
+                }
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            const btn = document.getElementById('game-fullscreen-btn');
+            if (btn) btn.textContent = document.fullscreenElement ? 'Exit Full Screen' : 'Full Screen';
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadClassStorage();
+            renderSavedClassList();
+        });
+
+    </script>
+</body>
+</html>
